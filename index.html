@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html ng-app="chatApp">
+<head>
+    <meta charset="UTF-8" />
+    <title>Floating GPT Chatbot</title>
+    <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; }
+        .chat-button {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background-color: #ccc;
+            color: white;
+            border-radius: 50%;
+            width: 80px;
+            height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            font-size: 24px;
+            z-index: 1000;
+        }
+
+        /* Tooltip */
+        .chat-tooltip {
+            position: fixed;
+            bottom: 90px;
+            right: 90px;
+            background: white;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            padding: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            max-width: 250px;
+            font-size: 14px;
+            z-index: 1000;
+        }
+        .chat-tooltip::after {
+            content: "";
+            position: absolute;
+            bottom: -10px;
+            right: 10px;
+            border-width: 10px;
+            border-style: solid;
+            border-color: white transparent transparent transparent;
+        }
+
+        /* Chat popup */
+         .chat-popup {
+        display: none;
+        flex-direction: column;
+        position: fixed;
+        bottom: 90px;
+        right: 20px;
+        width: 370px;
+        height: 60vh;
+        border: 1px solid #ccc;
+        border-radius: 10px;
+        background: white;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        overflow: hidden;
+        z-index: 1000;
+    }
+
+        .chat-header {
+            background: #007bff;
+            color: white;
+            padding: 10px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .messages {
+            flex: 1;
+            padding: 10px;
+            overflow-y: auto;
+            height: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .message { 
+            margin: 5px 0; 
+            max-width: 75%;
+            padding: 8px 12px;
+            border-radius: 10px;
+            word-wrap: break-word;
+        }
+        .user { 
+        font-weight: bold; 
+        align-self: flex-end;
+        background-color: #e6f0ff;
+        color: #004085;
+        }
+        .bot {
+        font-weight: bold;
+        align-self: flex-start;
+        background-color: #d4edda;
+        color: #155724;
+        }
+        .meta {
+        font-size: 11px;
+        font-weight: bold;
+        margin-bottom: 10px;
+        display: flex;
+        justify-content: space-between;
+        }
+        .name {
+            color: #555;
+        }
+        .time {
+            color: #2d2a2a;
+            font-weight: normal;
+            font-size: 10px;
+        }
+
+        .text {
+            font-size: 14px;
+        }
+
+        .chat-input {
+            display: flex;
+            border-top: 1px solid #ccc;
+        }
+        .chat-input input {
+            flex: 1;
+            padding: 8px;
+            border: none;
+        }
+        .chat-input button {
+            padding: 12px 20px;
+            background: #007bff;
+            color: white;
+            border: none;
+            font-family: Arial, Helvetica, sans-serif, sans-serif;
+            font-size: 15px;
+            font-weight: 500;
+        }
+        .inputs{
+            height: 25px;
+        }
+    </style>
+</head>
+<body ng-controller="ChatController">
+    
+    <div class="chat-tooltip" id="chatTooltip">
+        Automatically resolve your customer service queries with AI! 👇
+    </div>
+<!-- 💬 -->
+    <div class="chat-button" onclick="toggleChat()"><img src="https://framerusercontent.com/images/fB1L3zNg60ZD3zMPsaEfvVQhg.png"/></div>
+
+    <div class="chat-popup" id="chatPopup">
+        <div class="chat-header">
+            Quote2Cash Chatbot
+            <span style="cursor:pointer;" onclick="toggleChat()">✖</span>
+        </div>
+        <div class="messages" id="messages">
+            <div class="message" ng-class="msg.sender.toLowerCase()" ng-repeat="msg in messages">
+                <div class="meta">
+                    <span class="name" style="margin-right: 5px;">{{msg.sender}}</span>
+                    <span class="time">{{msg.time}}</span>
+                </div>
+                <div class="text">{{msg.text}}</div>
+            </div>
+        </div>
+        <form class="chat-input" ng-submit="sendMessage()">
+            <input type="text" class="inputs" ng-model="userInput" placeholder="Type your message..." required />
+            <button class="btn" type="submit">Send</button>
+        </form>
+    </div>
+
+    <script>
+        setTimeout(() => {
+            document.getElementById('chatTooltip').style.display = 'none';
+        }, 5000);
+
+        function toggleChat() {
+            const popup = document.getElementById('chatPopup');
+            const tooltip = document.getElementById('chatTooltip');
+            popup.style.display = (popup.style.display === 'flex') ? 'none' : 'flex';
+            tooltip.style.display = 'none';
+        }
+
+        angular.module('chatApp', [])
+        .controller('ChatController', ['$scope', '$http', '$timeout', function($scope, $http, $timeout) {
+            $scope.messages = [];
+            $scope.userInput = '';
+
+            $scope.sendMessage = function() {
+                if (!$scope.userInput.trim()) return;
+
+                let now = new Date();
+                let timeString = now.toLocaleDateString() + " " + now.toLocaleTimeString();
+
+                $scope.messages.push({sender: 'User', text: $scope.userInput, time: timeString});
+                const messageToSend = $scope.userInput;
+                $scope.userInput = '';
+                $timeout(scrollToBottom, 0);
+
+                $http.post("http://127.0.0.1:8000/chat", { message: messageToSend })
+                .then(function(response) {
+                    let botTime = new Date();
+                    let botTimeString = botTime.toLocaleDateString() + " " + botTime.toLocaleTimeString();
+                    const botReply = response.data.reply;
+                    $scope.messages.push({sender: 'Bot', text: botReply, time: botTimeString});
+                    $timeout(scrollToBottom, 0);
+                }, function(error) {
+                    console.error(error);
+                    let botTime = new Date();
+                    let botTimeString = botTime.toLocaleDateString() + " " + botTime.toLocaleTimeString();
+                    $scope.messages.push({sender: 'Bot', text: 'Sorry, something went wrong.', time: botTimeString});
+                });
+            };
+
+
+            function scrollToBottom() {
+                const messagesDiv = document.getElementById('messages');
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            }
+        }]);
+    </script>
+</body>
+</html>
